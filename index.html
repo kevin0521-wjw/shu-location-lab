@@ -76,6 +76,9 @@ a.dl{
 a.dl:hover{filter:brightness(1.07);transform:translateY(-1px)}
 a.dl svg{width:14px;height:14px;flex:none}
 a.dl small{font-weight:600;opacity:.72;font-size:10.5px;font-family:var(--mono)}
+a.dl.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink2);font-weight:600}
+a.dl.ghost:hover{background:var(--card2);border-color:var(--mint);color:var(--ink)}
+a.dl.ghost small{opacity:.6}
 
 /* 说明条：本页只是沙盘 */
 .lab-note{
@@ -214,6 +217,10 @@ footer a:hover{color:var(--mint)}
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7"/><path d="M5 7l3 3 3-3"/><path d="M2.5 12.5h11"/></svg>
     下载完整版<small>120 MB</small>
   </a>
+  <a class="dl ghost" id="dlCloud" href="https://github.com/kevin0521-wjw/shu-location-lab/releases/latest/download/SHUAutoRun-CloudPanel.zip" title="云端部署包：零依赖 Node 后端，可部署到自己的服务器与域名，链接永久在线（42 KB，需要 Docker 或 Node 18+）">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="11" height="4.5" rx="1.2"/><path d="M5 4.75h.01M5 11.25h.01"/></svg>
+    云端部署包<small>42 KB</small>
+  </a>
   <div class="top-meta">
     <span><span class="dot-live pulse" id="liveDot"></span><span id="liveTxt">STANDBY</span></span>
     <span id="topRoute">—</span>
@@ -223,7 +230,7 @@ footer a:hover{color:var(--mint)}
 <div class="lab-note" id="labNote">
   <span><b>注意</b> 本页是纯静态沙盘，<b>改不了真实定位</b>。</span>
   <span class="sep">·</span>
-  <span>要真的控制路线，下载<b>完整版</b>（后端已打包，解压双击，不用装 Python / Node）</span>
+  <span>要真的控制路线，下 <b>完整版</b>（解压双击）；只想链接永久在线，下 <b>云端部署包</b></span>
   <a href="https://github.com/kevin0521-wjw/shu-location-lab/releases/latest" target="_blank" rel="noopener">Release 说明</a>
   <button id="noteClose" title="关闭">我知道了 ✕</button>
 </div>
