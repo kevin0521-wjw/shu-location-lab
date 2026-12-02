@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>路径运动 · 面板演示（单文件）</title>
+<style>
+:root{color-scheme:dark;--bg:#10161c;--card:#19232c;--line:#2c3b48;--text:#e7eff4;--muted:#94a7b5;--green:#a5f3bb;--orange:#ffca82}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,'Microsoft YaHei',sans-serif}main{max-width:1280px;margin:auto;padding:30px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}.eyebrow{font-size:11px;letter-spacing:3px;color:var(--green)}h1{font-size:27px;font-weight:600;margin:5px 0}h2{font-size:15px;margin:0 0 16px}.muted{color:var(--muted)}.badge{border:1px solid var(--line);padding:7px 12px;border-radius:30px;font-size:12px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}.map{padding:0;overflow:hidden;position:relative}.maptop{display:flex;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}svg{display:block;width:100%;height:clamp(200px,44vh,420px);background:#131e26}svg text{font:12px system-ui;fill:#b7c8d2}.legend{padding:12px 20px;color:var(--muted);font-size:12px;display:flex;gap:20px}.legend b{color:var(--green)}aside{display:flex;flex-direction:column;gap:16px}button,.filelabel{cursor:pointer;font:inherit;color:var(--text);background:#263642;border:1px solid #3b5060;border-radius:9px;padding:10px 14px;display:inline-block;text-align:center}button:hover,.filelabel:hover{background:#334a5a}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--green);color:#153221;border-color:var(--green);font-weight:600}.primary:hover{background:#c3f7d2}.danger{color:var(--orange)}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.full{width:100%}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}label.field{display:block;color:var(--muted);font-size:12px;margin:13px 0}input[type=number]{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#101a22;color:var(--text);font:inherit;margin-top:6px}input[type=checkbox]{accent-color:var(--green)}.row{display:flex;gap:12px}.row>*{flex:1}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}.stat{padding:17px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.stat strong{display:block;font-size:25px;font-weight:500;margin-top:5px}.stat small{color:var(--muted)}.progress{height:5px;background:#2a3b47;border-radius:5px;overflow:hidden;margin:16px 0}.progress div{height:100%;background:var(--green);width:0;transition:width .4s}.position{padding:16px 0;font-family:ui-monospace,monospace;color:#b4c9d6}.notice{margin-top:18px;border-left:3px solid var(--green);padding:8px 14px;background:#1b2b2b;color:#bfd5cc;font-size:12px}.error{color:#ffb8ac;min-height:21px;margin-top:12px;overflow-wrap:anywhere}footer{color:var(--muted);font-size:12px;margin-top:20px}#empty{fill:#8da3b2;font-size:16px}.filehint{font-size:12px;margin-top:10px}.statusrow{display:flex;justify-content:space-between;gap:8px;font-size:12px}.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:100%;margin-right:6px}@media(max-width:850px){main{padding:16px}.grid{grid-template-columns:1fr}svg{height:clamp(220px,45vh,340px)}.stats{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start}.badge{max-width:45%}}
+select{width:100%;padding:9px 11px;background:#101a22;color:var(--text);border:1px solid var(--line);border-radius:8px;margin-top:6px}input:disabled{opacity:.45}.stats{grid-template-columns:repeat(5,1fr)}@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}}
+/* —— 桌面端：把面板锁成视口高，左右两栏各自内部滚动（修复「下面看不到」）——
+   改前：main 是普通文档流，内容总高约 1227px，而 1080p 笔记本视口只有 ~585px，
+        于是「03 / 运动控制」整张卡（开始/暂停/重置/停止，y≈887~1126）落在窗口外，
+        必须滚动整页才碰得到按钮 —— 可滚整页会把地图推走，而面板的用法恰恰是盯着地图点按钮。
+   改后：main 占满视口高，.grid 吃掉 header 之外的全部剩余高度，两栏各自 overflow-y:auto。
+        任何内容都不会掉到窗口外；滚右侧栏时地图与统计留在原处。
+   为什么不用「aside 加 max-height:calc(100vh - Npx)」：那个 N 得手算 header 高度，
+       header 一改（换行/字体/浏览器缩放）就对不上，实测正好差了 84px（溢出窗口）。
+       这里改成让 .grid 自己吃掉剩余高度，不留魔法数字。
+   窄屏（<851px）不套这套，维持原来的整页流式滚动，避免手机上把内容锁死。 */
+@media(min-width:851px){
+html,body{height:100%}
+main{height:100%;display:flex;flex-direction:column;padding:20px 30px}
+header{flex:0 0 auto;margin-bottom:16px}
+.grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+.grid>section,.grid>aside{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.grid>aside{padding-right:6px}
+/* 注意：这里刻意**不**把地图卡压成「左栏高度 - 统计行高度」。
+   实测左栏只有 370px（1080p 笔记本视口 585px），减去统计行的 139px 后地图只剩 131px，
+   路线小到看不清 —— 那是修好一个毛病、换来一个更糟的毛病。
+   地图尺寸交给 svg 的 clamp(200px,44vh,420px)，统计卡与位置文字继续排在下面，
+   由左栏那条已经画得清晰可见的滚动条触达。 */
+}
+/* —— 滚动条：深色主题下浏览器默认滚动条又细又暗（新版还默认悬浮隐藏），
+   「下面还有内容」这件事用户根本察觉不到。这里把它画成明显可见的一条。
+   配合上面那条布局：鼠标停在右侧栏上滚滚轮，只会滚右栏，
+   地图和统计始终留在原处，不用再为了点「开始」把地图推走。 —— */
+html{scrollbar-color:#41586a #131e26;scrollbar-width:thin}
+/* 下面这组 ::-webkit-* 是给「不认 scrollbar-color」的旧内核兜底用的。
+   注意：Chromium 121+ 一旦同时看到 scrollbar-color，就会忽略 ::-webkit-scrollbar-*，
+   所以别以为上面那两行没生效 —— 实测生效的是上面。 */
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#131e26}
+::-webkit-scrollbar-thumb{background:#41586a;border:3px solid #131e26;border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:#5c7d92}
+</style><style>.demo-bar{background:#3a2a12;border-bottom:1px solid #6b4e1e;color:#ffca82;font-size:12.5px;padding:9px 24px;text-align:center;line-height:1.6}.demo-bar b{color:#ffd79a}</style></head><body><main>
+<header><div><div class="eyebrow">LOCATION LAB / 路径模拟</div><h1>让位置沿着路线移动</h1><div class="muted">直线连接标记点 · 平滑随机漂移 · 本机控制</div></div><div class="badge" id="connection">正在连接面板…</div></header><div class="demo-bar">单文件演示版 · <b>不连接微信，不修改任何真实定位</b> · 所有速度、进度、轨迹都在你的浏览器里实时计算</div>
+<div class="grid"><section><div class="card map"><div class="maptop"><span id="routeName">尚未导入路径</span><span class="muted" id="routeMeta">离线路线图</span></div>
+<svg id="map" viewBox="0 0 800 460" role="img" aria-label="路线与模拟当前位置"><defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#263642" stroke-width=".6"/></pattern></defs><rect width="800" height="460" fill="url(#grid)"/><g id="geometry"></g><polyline id="trace" fill="none" stroke="#f4c881" stroke-width="2" opacity=".7"/><circle id="cursorRing" r="15" fill="#a5f3bb" opacity=".15" visibility="hidden"/><circle id="cursor" r="6" fill="#a5f3bb" stroke="#13291c" stroke-width="2" visibility="hidden"/><path id="headingArrow" d="M0 -26 L-6 -14 L0 -17 L6 -14 Z" fill="#a5f3bb" visibility="hidden"/><text id="empty" x="400" y="225" text-anchor="middle">导入路径文件，查看标记点和运动轨迹</text><text x="765" y="30" text-anchor="end">N ↑</text></svg>
+<div class="legend"><span><b>━</b> 计划路线</span><span style="color:#f4c881">━ 已走轨迹</span><span>● 模拟位置</span></div></div>
+<div class="stats"><div class="stat"><small>当前速度 / km/h</small><strong id="speed">0.0</strong></div><div class="stat"><small>横向漂移 / m</small><strong id="drift">0.00</strong></div><div class="stat"><small>本圈已走 / m</small><strong id="distance">0</strong></div><div class="stat"><small>完成圈数</small><strong id="laps">0</strong></div><div class="stat"><small>手机朝向 / 北=0°</small><strong id="heading">0.0°</strong></div></div>
+<div class="progress"><div id="bar"></div></div><div class="statusrow"><span id="status">等待路线</span><span id="progress">0%</span></div><div class="position" id="position">纬度 —　经度 —</div>
+<div class="notice" id="injection">路线面板显示模拟状态；是否已应用到小程序，请查看连接确认状态。</div></section>
+<aside><div class="card"><h2>01 / 路径文件</h2><label class="filelabel full" for="file">选择 JSON / GeoJSON</label><input id="file" type="file" accept=".json,.geojson,application/json"><div class="filehint muted">按文件中的点序移动。数组格式为 [经度, 纬度]，最多 10000 个点。</div><button class="full" id="download" style="margin-top:12px">下载路径模板</button></div>
+<div class="card"><h2>02 / 运动参数</h2><form id="settings"><div class="row"><label class="field">基准速度 km/h<input id="speedBase" type="number" min="1" max="100" step="0.1" value="12" required></label><label class="field">随机浮动 ± km/h<input id="variation" type="number" min="0" max="50" step="0.1" value="3" required></label></div><label class="field">左右最大漂移 m<input id="driftMax" type="number" min="0" max="3" step="0.1" value="3" title="每 2–5 秒重新抽一个 -X ~ +X 米的随机横向偏移，并平滑过渡；0 = 紧贴路线中线" required></label><div class="filehint muted" style="margin:-7px 0 13px">垂直于行进方向的随机左右偏移上限（0–3 m），只用来模拟 GPS 抖动：不改变沿路线前进的距离，也不会把位置甩出跑道。</div><label class="field">手机朝向<select id="headingMode"><option value="path">自动沿路径切线</option><option value="manual">手动固定角度</option></select></label><label class="field">手动角度 °（北 0 / 东 90 / 南 180 / 西 270）<input id="manualHeading" type="number" min="0" max="360" step="0.1" value="0" disabled></label><label><input id="loop" type="checkbox"> 循环：跑完一圈继续下一圈（取消勾选则到终点即停）</label><button type="submit" class="full" style="margin-top:16px">应用参数</button></form></div>
+<div class="card"><h2>03 / 运动控制</h2><div class="buttons"><button id="start" class="primary" disabled>开始 / 继续</button><button id="pause" disabled>暂停</button><button id="reset" disabled>回到起点</button><button id="stop" class="danger" disabled>停止模拟</button></div><div class="filehint muted">导入路径即静止在起点；开始按钮仅控制移动。暂停保持位置；停止恢复原定位。关闭网页后运动仍会继续。</div></div></aside></div>
+<div id="error" class="error" role="alert"></div><footer>路线图不加载在线地图。位置只在本机处理；启动注入模式后才会向已连接的小程序推送。</footer>
+</main><script>
+(function () {
+  // CommonJS 环境垫片：编译产物只用到 exports / module / require 三个东西
+  const exports = {};
+  const module = { exports };
+  // 浏览器里 performance 是全局，perf_hooks 只是取它的 now()
+  const require = (name) => (name === "node:perf_hooks" ? { performance: window.performance } : {});
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.RouteMotion = void 0;
+exports.parseRoute = parseRoute;
+const node_perf_hooks_1 = require("node:perf_hooks");
+const R = 6371008.8, RAD = Math.PI / 180;
+function finite(v, min, max, label) {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max)
+        throw new Error(`${label} 应为 ${min}–${max} 的数字`);
+    return v;
+}
+function parseRoute(input, fallbackName = '导入的路线') {
+    let geometry = input, crs = 'gcj02';
+    let name = typeof input?.name === 'string' ? input.name.slice(0, 100) : fallbackName.slice(0, 100);
+    if (input?.type === 'FeatureCollection') {
+        if (!Array.isArray(input.features) || input.features.length !== 1)
+            throw new Error('GeoJSON 请只包含一条 LineString 路径');
+        geometry = input.features[0];
+    }
+    if (geometry?.type === 'Feature') {
+        name = typeof geometry.properties?.name === 'string' ? geometry.properties.name.slice(0, 100) : name;
+        geometry = geometry.geometry;
+    }
+    let values;
+    if (geometry?.type === 'LineString') {
+        values = geometry.coordinates;
+        crs = 'wgs84';
+    }
+    else {
+        values = Array.isArray(input) ? input : input?.points;
+        if (input?.coordinateSystem !== undefined) {
+            if (!['wgs84', 'gcj02'].includes(input.coordinateSystem))
+                throw new Error('coordinateSystem 必须是 wgs84 或 gcj02');
+            crs = input.coordinateSystem;
+        }
+    }
+    if (!Array.isArray(values) || values.length < 2 || values.length > 10000)
+        throw new Error('路径需要 2–10000 个标记点');
+    const points = [];
+    for (const value of values) {
+        const p = { latitude: finite(Array.isArray(value) ? value[1] : value?.latitude, -85, 85, '纬度'),
+            longitude: finite(Array.isArray(value) ? value[0] : value?.longitude, -180, 180, '经度') };
+        const last = points[points.length - 1];
+        if (!last || last.latitude !== p.latitude || last.longitude !== p.longitude)
+            points.push(p);
+    }
+    if (points.length < 2)
+        throw new Error('路径至少需要两个不同的位置');
+    const origin = points[0];
+    for (const p of points) {
+        const x = (p.longitude - origin.longitude) * RAD * R * Math.cos(origin.latitude * RAD);
+        const y = (p.latitude - origin.latitude) * RAD * R;
+        if (Math.hypot(x, y) > 100000)
+            throw new Error('路线范围限于起点周围 100 km，长途路线请分段导入');
+    }
+    return { name, coordinateSystem: crs, points };
+}
+class RouteMotion {
+    publish;
+    settings = { speedKmh: 12, variationKmh: 3, driftMeters: 3, loop: true,
+        headingMode: 'path', manualHeading: 0 };
+    route;
+    routeVersion = 0;
+    xy = [];
+    timer;
+    status = 'empty';
+    distance = 0;
+    laps = 0;
+    speed = 12;
+    drift = 0;
+    effectiveDrift = 0;
+    pathHeading = 0;
+    segment = 0;
+    lastTime = node_perf_hooks_1.performance.now();
+    randomAge = 0;
+    randomPeriod = 3;
+    speedFrom = 12;
+    speedTo = 12;
+    driftFrom = 0;
+    driftTo = 0;
+    active = false;
+    lastPush = 0;
+    current;
+    constructor(publish) {
+        this.publish = publish;
+        this.timer = setInterval(() => this.tick(), 250);
+    }
+    get length() { return this.xy[this.xy.length - 1]?.distance || 0; }
+    load(raw, name) {
+        const route = parseRoute(raw, name);
+        const origin = route.points[0];
+        const xy = [];
+        for (const p of route.points) {
+            const x = (p.longitude - origin.longitude) * RAD * R * Math.cos(origin.latitude * RAD);
+            const y = (p.latitude - origin.latitude) * RAD * R;
+            const last = xy[xy.length - 1];
+            xy.push({ x, y, distance: last ? last.distance + Math.hypot(x - last.x, y - last.y) : 0 });
+        }
+        if (xy[xy.length - 1].distance < 1)
+            throw new Error('路径总长至少为 1 米');
+        this.route = route;
+        this.xy = xy;
+        this.routeVersion++;
+        this.distance = 0;
+        this.laps = 0;
+        this.segment = 0;
+        this.drift = 0;
+        this.effectiveDrift = 0;
+        this.status = 'ready';
+        this.active = true;
+        this.locate();
+        this.push();
+        return this.snapshot();
+    }
+    updateSettings(raw) {
+        if (!raw || typeof raw !== 'object')
+            throw new Error('设置必须是对象');
+        const s = { ...this.settings, ...raw };
+        finite(s.speedKmh, 1, 100, '基准速度');
+        finite(s.variationKmh, 0, 50, '速度浮动');
+        finite(s.driftMeters, 0, 3, '横向漂移');
+        if (s.variationKmh >= s.speedKmh)
+            throw new Error('速度浮动必须小于基准速度');
+        if (typeof s.loop !== 'boolean')
+            throw new Error('loop 必须是布尔值');
+        if (!['path', 'manual'].includes(s.headingMode))
+            throw new Error('headingMode 必须是 path 或 manual');
+        finite(s.manualHeading, 0, 360, '手动朝向');
+        this.settings = { speedKmh: s.speedKmh, variationKmh: s.variationKmh, driftMeters: s.driftMeters, loop: s.loop,
+            headingMode: s.headingMode, manualHeading: s.manualHeading % 360 };
+        this.speed = Math.max(s.speedKmh - s.variationKmh, Math.min(s.speedKmh + s.variationKmh, this.speed));
+        this.drift = Math.max(-s.driftMeters, Math.min(s.driftMeters, this.drift));
+        this.chooseRandom();
+        this.locate();
+        if (this.active)
+            this.push();
+    }
+    chooseRandom() {
+        this.speedFrom = this.speed;
+        this.driftFrom = this.drift;
+        this.speedTo = this.settings.speedKmh + (Math.random() * 2 - 1) * this.settings.variationKmh;
+        this.driftTo = (Math.random() * 2 - 1) * this.settings.driftMeters;
+        this.randomAge = 0;
+        this.randomPeriod = 2 + Math.random() * 3;
+    }
+    control(action) {
+        if (!this.route)
+            throw new Error('请先导入路径文件');
+        if (action === 'start') {
+            if (this.status === 'running')
+                return;
+            if (this.distance >= this.length || this.status === 'stopped') {
+                this.distance = 0;
+                this.laps = 0;
+                this.segment = 0;
+            }
+            this.active = true;
+            this.status = 'running';
+            this.speed = this.settings.speedKmh;
+            this.chooseRandom();
+            this.lastTime = node_perf_hooks_1.performance.now();
+            this.locate();
+            this.push();
+        }
+        else if (action === 'pause') {
+            if (this.status !== 'running')
+                return;
+            this.status = 'paused';
+            this.push();
+        }
+        else if (action === 'reset') {
+            this.distance = 0;
+            this.laps = 0;
+            this.segment = 0;
+            this.drift = 0;
+            this.status = 'ready';
+            this.active = true;
+            this.chooseRandom();
+            this.locate();
+            this.push();
+        }
+        else if (action === 'stop') {
+            this.active = false;
+            this.status = 'stopped';
+            this.publish({ ...this.current, coordinateSystem: this.route.coordinateSystem, speed: 0, heading: this.heading, enabled: false });
+        }
+        else
+            throw new Error('未知控制操作');
+    }
+    tick() {
+        const now = node_perf_hooks_1.performance.now();
+        const dt = Math.min((now - this.lastTime) / 1000, 1);
+        this.lastTime = now;
+        if (this.status !== 'running')
+            return;
+        if (this.randomAge >= this.randomPeriod)
+            this.chooseRandom();
+        const oldSpeed = this.speed;
+        this.randomAge = Math.min(this.randomPeriod, this.randomAge + dt);
+        const blend = (1 - Math.cos(Math.PI * this.randomAge / this.randomPeriod)) / 2;
+        this.speed = this.speedFrom + (this.speedTo - this.speedFrom) * blend;
+        this.drift = this.driftFrom + (this.driftTo - this.driftFrom) * blend;
+        this.distance += (oldSpeed + this.speed) / 2 / 3.6 * dt;
+        if (this.distance >= this.length) {
+            if (this.settings.loop) {
+                this.laps += Math.floor(this.distance / this.length);
+                this.distance %= this.length;
+                this.segment = 0;
+            }
+            else {
+                this.distance = this.length;
+                this.status = 'finished';
+            }
+        }
+        this.locate();
+        if (now - this.lastPush >= 1000 || this.status === 'finished')
+            this.push();
+    }
+    locate() {
+        if (!this.route)
+            return;
+        while (this.segment < this.xy.length - 2 && this.distance >= this.xy[this.segment + 1].distance)
+            this.segment++;
+        const a = this.xy[this.segment], b = this.xy[this.segment + 1];
+        const length = b.distance - a.distance, dx = b.x - a.x, dy = b.y - a.y;
+        this.pathHeading = (Math.atan2(dx, dy) / RAD + 360) % 360;
+        const t = Math.max(0, Math.min(1, (this.distance - a.distance) / length));
+        const offset = this.drift * Math.min(1, (this.distance - a.distance) / 5, (b.distance - this.distance) / 5);
+        this.effectiveDrift = offset;
+        const x = a.x + dx * t - dy / length * offset, y = a.y + dy * t + dx / length * offset;
+        const origin = this.route.points[0];
+        this.current = { latitude: origin.latitude + y / R / RAD,
+            longitude: origin.longitude + x / (R * RAD * Math.cos(origin.latitude * RAD)) };
+    }
+    push() {
+        if (!this.current || !this.route)
+            return;
+        this.lastPush = node_perf_hooks_1.performance.now();
+        this.publish({ ...this.current, coordinateSystem: this.route.coordinateSystem,
+            speed: this.status === 'running' ? this.speed / 3.6 : 0, heading: this.heading, enabled: true });
+    }
+    get heading() { return this.settings.headingMode === 'manual' ? this.settings.manualHeading : this.pathHeading; }
+    snapshot() {
+        return { status: this.status, active: this.active, routeVersion: this.routeVersion,
+            name: this.route?.name || '', coordinateSystem: this.route?.coordinateSystem,
+            points: this.route?.points.length || 0, length: this.length, distance: this.distance,
+            progress: this.length ? this.distance / this.length : 0, laps: this.laps, segment: this.segment,
+            speedKmh: this.status === 'running' ? this.speed : 0, driftMeters: this.effectiveDrift,
+            position: this.current, heading: this.heading, pathHeading: this.pathHeading, settings: this.settings };
+    }
+    close() { clearInterval(this.timer); }
+}
+exports.RouteMotion = RouteMotion;
+
+  window.__RouteLib = exports;
+})();
+</script>
+<script>
+(function () {
+  const { RouteMotion } = window.__RouteLib;
+  const ROUTE = {"name":"上海大学嘉定校区田径场（悉尼工商学院）","coordinateSystem":"gcj02","points":[{"latitude":31.3773462,"longitude":121.2500595},{"latitude":31.3774032,"longitude":121.2500265},{"latitude":31.3774601,"longitude":121.2499935},{"latitude":31.377517,"longitude":121.2499605},{"latitude":31.3775739,"longitude":121.2499275},{"latitude":31.3776308,"longitude":121.2498945},{"latitude":31.3776877,"longitude":121.2498614},{"latitude":31.3777447,"longitude":121.2498284},{"latitude":31.3778016,"longitude":121.2497954},{"latitude":31.3778585,"longitude":121.2497624},{"latitude":31.3779154,"longitude":121.2497294},{"latitude":31.3779723,"longitude":121.2496964},{"latitude":31.3780293,"longitude":121.2496633},{"latitude":31.3780549,"longitude":121.2496468},{"latitude":31.3780791,"longitude":121.2496278},{"latitude":31.3781019,"longitude":121.2496063},{"latitude":31.378123,"longitude":121.2495827},{"latitude":31.3781422,"longitude":121.249557},{"latitude":31.3781594,"longitude":121.2495294},{"latitude":31.3781744,"longitude":121.2495002},{"latitude":31.3781873,"longitude":121.2494696},{"latitude":31.3781978,"longitude":121.2494378},{"latitude":31.3782058,"longitude":121.2494051},{"latitude":31.3782114,"longitude":121.2493716},{"latitude":31.3782145,"longitude":121.2493377},{"latitude":31.378215,"longitude":121.2493037},{"latitude":31.378213,"longitude":121.2492697},{"latitude":31.3782084,"longitude":121.2492361},{"latitude":31.3782013,"longitude":121.249203},{"latitude":31.3781918,"longitude":121.2491708},{"latitude":31.3781799,"longitude":121.2491397},{"latitude":31.3781657,"longitude":121.2491099},{"latitude":31.3781493,"longitude":121.2490816},{"latitude":31.3781309,"longitude":121.2490552},{"latitude":31.3781105,"longitude":121.2490307},{"latitude":31.3780884,"longitude":121.2490083},{"latitude":31.3780647,"longitude":121.2489883},{"latitude":31.3780396,"longitude":121.2489708},{"latitude":31.3780133,"longitude":121.2489558},{"latitude":31.377986,"longitude":121.2489436},{"latitude":31.3779579,"longitude":121.2489342},{"latitude":31.3779291,"longitude":121.2489277},{"latitude":31.3779,"longitude":121.2489242},{"latitude":31.3778707,"longitude":121.2489236},{"latitude":31.3778415,"longitude":121.2489259},{"latitude":31.3778126,"longitude":121.2489313},{"latitude":31.3777842,"longitude":121.2489395},{"latitude":31.3777565,"longitude":121.2489506},{"latitude":31.3777298,"longitude":121.2489645},{"latitude":31.3776728,"longitude":121.2489975},{"latitude":31.3776159,"longitude":121.2490305},{"latitude":31.377559,"longitude":121.2490635},{"latitude":31.3775021,"longitude":121.2490965},{"latitude":31.3774452,"longitude":121.2491295},{"latitude":31.3773883,"longitude":121.2491626},{"latitude":31.3773313,"longitude":121.2491956},{"latitude":31.3772744,"longitude":121.2492286},{"latitude":31.3772175,"longitude":121.2492616},{"latitude":31.3771606,"longitude":121.2492946},{"latitude":31.3771037,"longitude":121.2493276},{"latitude":31.3770467,"longitude":121.2493607},{"latitude":31.3770211,"longitude":121.2493772},{"latitude":31.3769969,"longitude":121.2493962},{"latitude":31.3769741,"longitude":121.2494177},{"latitude":31.376953,"longitude":121.2494413},{"latitude":31.3769338,"longitude":121.249467},{"latitude":31.3769166,"longitude":121.2494946},{"latitude":31.3769016,"longitude":121.2495238},{"latitude":31.3768887,"longitude":121.2495544},{"latitude":31.3768782,"longitude":121.2495862},{"latitude":31.3768702,"longitude":121.2496189},{"latitude":31.3768646,"longitude":121.2496524},{"latitude":31.3768615,"longitude":121.2496863},{"latitude":31.376861,"longitude":121.2497203},{"latitude":31.376863,"longitude":121.2497543},{"latitude":31.3768676,"longitude":121.2497879},{"latitude":31.3768747,"longitude":121.249821},{"latitude":31.3768842,"longitude":121.2498532},{"latitude":31.3768961,"longitude":121.2498843},{"latitude":31.3769103,"longitude":121.2499141},{"latitude":31.3769267,"longitude":121.2499424},{"latitude":31.3769451,"longitude":121.2499688},{"latitude":31.3769655,"longitude":121.2499933},{"latitude":31.3769876,"longitude":121.2500157},{"latitude":31.3770113,"longitude":121.2500357},{"latitude":31.3770364,"longitude":121.2500532},{"latitude":31.3770627,"longitude":121.2500682},{"latitude":31.37709,"longitude":121.2500804},{"latitude":31.3771181,"longitude":121.2500898},{"latitude":31.3771469,"longitude":121.2500963},{"latitude":31.377176,"longitude":121.2500998},{"latitude":31.3772053,"longitude":121.2501004},{"latitude":31.3772345,"longitude":121.2500981},{"latitude":31.3772634,"longitude":121.2500927},{"latitude":31.3772918,"longitude":121.2500845},{"latitude":31.3773195,"longitude":121.2500734},{"latitude":31.3773462,"longitude":121.2500595},{"latitude":31.3773462,"longitude":121.2500595}]};
+  const ROUTE_NAME = "上海大学嘉定校区田径场（悉尼工商学院）";
+
+  // 注入层空实现：这份单文件跑在浏览器里，碰不到微信
+  const motion = new RouteMotion(function () {});
+
+  try {
+    motion.load(ROUTE, ROUTE_NAME);
+  } catch (error) {
+    console.error("路线加载失败", error);
+  }
+
+  const INJECTION = {
+    connections: 0,
+    confirmed: 0,
+    enabled: false,
+    compassConfirmed: 0,
+    compassListeners: 0,
+    maps: { detected: 0, updated: 0, heading: 0, unsupported: 0, errors: [] },
+    config: { enabled: false },
+    revision: 1,
+    cloud: true
+  };
+
+  const reply = (data, status) =>
+    new Response(JSON.stringify(data), {
+      status: status || 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" }
+    });
+
+  // 原版 panel.js 只认这四个接口，就地算掉，不走网络
+  window.fetch = async function (url, options) {
+    const path = String(url).split("?")[0];
+    const method = (options && options.method) || "GET";
+    try {
+      if (method === "GET" && path === "/api/state") {
+        return reply(Object.assign({}, motion.snapshot(), { injection: INJECTION }));
+      }
+      if (method === "GET" && path === "/api/route") {
+        return reply(motion.route || null);
+      }
+      const body = options && options.body ? JSON.parse(options.body) : {};
+      if (method === "POST" && path === "/api/settings") {
+        motion.updateSettings(body);
+        return reply(Object.assign({}, motion.snapshot(), { injection: INJECTION }));
+      }
+      if (method === "POST" && path === "/api/control") {
+        motion.control(body.action);
+        return reply(Object.assign({}, motion.snapshot(), { injection: INJECTION }));
+      }
+      if (method === "POST" && path === "/api/route") {
+        motion.load(body.route, body.name);
+        return reply(Object.assign({}, motion.snapshot(), { injection: INJECTION }));
+      }
+      return reply({ error: "接口不存在" }, 404);
+    } catch (error) {
+      return reply({ error: (error && error.message) || String(error) }, 400);
+    }
+  };
+
+  // 原版从 URL 的 # 后面取访问码，单文件版补一个占位值，避免被拦在门外
+  if (!location.hash) {
+    try { history.replaceState(null, "", "#standalone-demo"); } catch (error) {}
+  }
+})();
+</script>
+<script>'use strict';
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1);
+let route = null, version = -1, initialized = false, historyPoints = [], lastDistance = 0, lastLap = 0;
+let projection = null;
+const names = { empty:'等待导入路径', ready:'已定位到起点 · 静止等待移动', running:'正在运动', paused:'已暂停 · 保持当前位置', finished:'已到终点 · 保持终点位置', stopped:'已停止模拟' };
+async function api(url, data) {
+    const response = await fetch(url, { method: data === undefined ? 'GET' : 'POST',
+        headers: { 'X-Panel-Token':token, ...(data === undefined ? {} : {'Content-Type':'application/json'}) },
+        body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(6000) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '请求失败');
+    return result;
+}
+function error(e) { $('error').textContent = e.message || String(e); }
+const SVG = 'http://www.w3.org/2000/svg';
+function element(name, attrs, text) {
+    const e = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attrs)) e.setAttribute(key, value);
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+function drawRoute() {
+    const group = $('geometry'); group.replaceChildren(); historyPoints = []; $('trace').setAttribute('points','');
+    if (!route) { projection = null; return; }
+    const base = route.points[0], cos = Math.cos(base.latitude*Math.PI/180);
+    const xy = p => [(p.longitude-base.longitude)*cos*111195, (p.latitude-base.latitude)*111195];
+    const values = route.points.map(xy);
+    let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+    for (const [x,y] of values) { xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y); }
+    const scale = Math.min(680/Math.max(xmax-xmin,20),340/Math.max(ymax-ymin,20));
+    projection = p => { const [x,y] = xy(p); return [400+(x-(xmin+xmax)/2)*scale,230-(y-(ymin+ymax)/2)*scale]; };
+    group.append(element('polyline',{points:route.points.map(p=>projection(p).join(',')).join(' '),fill:'none',stroke:'#66927b','stroke-width':'3','stroke-linejoin':'round'}));
+    route.points.forEach((p,i)=>{
+        if (route.points.length>80 && i!==0 && i!==route.points.length-1) return;
+        const [x,y]=projection(p);
+        group.append(element('circle',{cx:x,cy:y,r:i===0 || i===route.points.length-1 ? 6:3,fill:'#20352d',stroke:'#a5f3bb','stroke-width':'1.5'}));
+        if(route.points.length<=30 || i===0 || i===route.points.length-1) group.append(element('text',{x:x+10,y:y-10},i===0?'起点':i===route.points.length-1?'终点':String(i+1)));
+    });
+    $('empty').setAttribute('visibility','hidden');
+}
+function render(state) {
+    $('routeName').textContent=state.name || '尚未导入路径';
+    $('routeMeta').textContent=state.points ? `${state.points} 个标记点 · ${(state.length/1000).toFixed(2)} km · ${state.coordinateSystem.toUpperCase()}` : '离线路线图';
+    $('speed').textContent=state.speedKmh.toFixed(1); $('drift').textContent=state.driftMeters.toFixed(2);
+    $('distance').textContent=state.distance.toFixed(0); $('laps').textContent=state.laps;
+    $('heading').textContent=state.heading.toFixed(1)+'°';
+    $('status').textContent=names[state.status]; $('progress').textContent=(state.progress*100).toFixed(1)+'%';
+    $('bar').style.width=state.progress*100+'%';
+    for(const id of ['start','reset','stop']) $(id).disabled=!state.points;
+    $('start').disabled=!state.points || state.status==='running'; $('pause').disabled=state.status!=='running';
+    if(!initialized){
+        $('speedBase').value=state.settings.speedKmh; $('variation').value=state.settings.variationKmh;
+        $('driftMax').value=state.settings.driftMeters; $('loop').checked=state.settings.loop; initialized=true;
+        $('headingMode').value=state.settings.headingMode; $('manualHeading').value=state.settings.manualHeading;
+        $('manualHeading').disabled=state.settings.headingMode!=='manual';
+    }
+    const injection=state.injection;
+    $('connection').textContent=injection.confirmed ? `定位接口已确认 · ${injection.confirmed} 个环境` : injection.connections ? `微信已连接 · 等待定位确认` : '仅路线预览 · 微信未连接';
+    const maps=injection.maps || {};
+    const mapNotice=maps.updated ? `地图蓝点已同步 ${maps.updated} 个；朝向箭头 ${maps.heading || 0} 个。` :
+        maps.detected ? `检测到地图，等待蓝点创建或适配${maps.unsupported ? '（当前组件不兼容）' : ''}。` : '尚未检测到可适配的地图蓝点。';
+    const compassNotice=injection.compassConfirmed ? `逻辑层罗盘接口已安装，监听数 ${injection.compassListeners || 0}。` : '逻辑层罗盘接口尚未确认。';
+    $('injection').textContent= !injection.enabled ? '模拟定位未启用。导入路线后会立即定位到第一个点并保持静止；开始按钮只控制移动。' : injection.confirmed ?
+        `定位接口已确认。${mapNotice}${compassNotice}${maps.errors?.length ? '地图错误：'+maps.errors.join('；') : ''}${state.status==='ready' ? '当前位置固定在起点，点击开始后才会移动。' : ''}` :
+        '模拟位置已准备，正在等待小程序定位接口确认；请确认连接状态后再开始运动记录。';
+    if(state.position){
+        $('position').textContent=`纬度 ${state.position.latitude.toFixed(7)}　经度 ${state.position.longitude.toFixed(7)}`;
+        if(projection){
+            const [x,y]=projection(state.position);
+            for(const id of ['cursor','cursorRing']) { $(id).setAttribute('cx',x);$(id).setAttribute('cy',y);$(id).setAttribute('visibility','visible'); }
+            $('headingArrow').setAttribute('transform',`translate(${x} ${y}) rotate(${state.heading})`);
+            $('headingArrow').setAttribute('visibility','visible');
+            if(state.laps!==lastLap || state.distance<lastDistance) historyPoints=[];
+            const next=`${x.toFixed(2)},${y.toFixed(2)}`;
+            if(state.active && historyPoints[historyPoints.length-1]!==next){historyPoints.push(next);if(historyPoints.length>2000)historyPoints.shift();}
+            $('trace').setAttribute('points',historyPoints.join(' ')); lastDistance=state.distance;lastLap=state.laps;
+        }
+    }
+}
+async function refresh(){
+    try {
+        const state=await api('/api/state');
+        if(state.routeVersion!==version){route=await api('/api/route');version=state.routeVersion;drawRoute();}
+        render(state);
+    } catch(e){ $('connection').textContent='面板连接断开';error(e); }
+    finally { setTimeout(refresh,500); }
+}
+$('file').addEventListener('change',async()=>{
+    const file=$('file').files[0];if(!file)return;
+    try { if(file.size>1024*1024)throw new Error('文件不可超过 1 MB');
+        await api('/api/route',{name:file.name,route:JSON.parse((await file.text()).replace(/^\uFEFF/,''))});
+        $('error').textContent='';
+    }catch(e){error(e);}finally{$('file').value='';}
+});
+$('settings').addEventListener('submit',async event=>{
+    event.preventDefault();
+    try { await api('/api/settings',{speedKmh:Number($('speedBase').value),variationKmh:Number($('variation').value),
+        driftMeters:Number($('driftMax').value),loop:$('loop').checked,
+        headingMode:$('headingMode').value,manualHeading:Number($('manualHeading').value)});$('error').textContent='';
+    }catch(e){error(e);}
+});
+$('headingMode').addEventListener('change',()=>{ $('manualHeading').disabled=$('headingMode').value!=='manual'; });
+for(const action of ['start','pause','reset','stop']) $(action).addEventListener('click',async()=>{
+    try { await api('/api/control',{action});$('error').textContent=''; }catch(e){error(e);}
+});
+$('download').addEventListener('click',()=>{
+    const template={name:'示例路线（请替换为你的坐标）',coordinateSystem:'gcj02',points:[
+        {latitude:31.319498,longitude:121.392710},{latitude:31.320498,longitude:121.392710},
+        {latitude:31.320498,longitude:121.394710},{latitude:31.319498,longitude:121.394710}]};
+    const blob=new Blob([JSON.stringify(template,null,2)],{type:'application/json'}), url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url;a.download='route.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+if(!token)error(new Error('请打开终端打印的完整面板链接（包含 # 后的访问码）。'));
+else void refresh();
+</script></body></html>
+
