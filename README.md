@@ -107,6 +107,20 @@ serve.bat           # Windows 双击启动
 
 ---
 
+## 相关：面板演示与控制面板
+
+这个站点只负责「算坐标、验算坐标」，不负责把坐标写进任何东西。真正控制路线的是另一个东西——SHUAutoRun 面板，它有三个形态：
+
+| 形态 | 入口 | 能改真实定位 |
+|---|---|---|
+| **演示页**（单文件 HTML，38 KB） | [`panel-demo.html`](https://kevin0521-wjw.github.io/shu-location-lab/panel-demo.html) | ❌ 纯前端，顶部黄条已注明 |
+| **云端面板**（零依赖 Node 服务） | [Release · `SHUAutoRun-CloudPanel.zip`](https://github.com/kevin0521-wjw/shu-location-lab/releases/latest/download/SHUAutoRun-CloudPanel.zip) | ❌ 服务器上没有微信运行时 |
+| **完整便携版**（含微信注入） | [Release · `SHUAutoRun-Portable-win64.zip`](https://github.com/kevin0521-wjw/shu-location-lab/releases/latest/download/SHUAutoRun-Portable-win64.zip) | ✅ 必须在装了微信的 Windows 上跑 |
+
+演示页用的是原版 `panel.js` 和编译后的 `route-motion.js`，只把后端计算搬进了浏览器，所以配速浮动、漂移、进度、轨迹绘制和真面板完全一致，可以先用它确认「这条路线跑起来是什么样」再决定装不装。
+
+> 国内直连 `github.com` 下载常常断，加前缀走镜像：`https://ghfast.top/` + 上面任意一条 Release 链接。
+
 ## 免责与边界
 
 - 这是**虚拟位置（GPS 轨迹）模拟**的可视化与验算工具：它负责「算出该报什么坐标、并检查报出来的坐标合不合理」，本身不含注入能力。
